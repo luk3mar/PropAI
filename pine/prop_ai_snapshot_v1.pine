@@ -1,0 +1,62 @@
+//@version=5
+indicator("Prop AI Snapshot v1", overlay=true)
+
+// Input parameters
+showSnapshot = input.bool(true, "Show Snapshot Block")
+sendToAlerts = input.bool(false, "Send snapshot to Alerts Log")
+
+// Calculate key levels
+orHigh = ta.highest(high, 15)
+orLow = ta.lowest(low, 15)
+orHeight = orHigh - orLow
+
+vwap = ta.vwap
+ema9 = ta.ema(close, 9)
+ema20 = ta.ema(close, 20)
+atr5m = ta.atr(5)
+
+// Previous day levels
+pdh = request.security(syminfo.tickerid, "D", high[1])
+pdl = request.security(syminfo.tickerid, "D", low[1])
+
+// Time-based conditions
+isOrPeriod = time(timeframe.period, "0930-0945:23456")
+isOrFrozen = time >= time(timeframe.period, "0945:23456")
+
+// Create snapshot text
+snapshotText = "# PROP-AI SNAPSHOT v1\n" +
+               "SYMBOL=" + syminfo.ticker + "\n" +
+               "DATE=" + str.tostring(year) + "-" + str.tostring(month, "00") + "-" + str.tostring(dayofmonth, "00") + "\n" +
+               "SESSION=RTH\n" +
+               "OR_START=09:30\n" +
+               "OR_END=09:45\n" +
+               "OR_HIGH=" + str.tostring(orHigh, "#.##") + "\n" +
+               "OR_LOW=" + str.tostring(orLow, "#.##") + "\n" +
+               "VWAP=" + str.tostring(vwap, "#.##") + "\n" +
+               "EMA9=" + str.tostring(ema9, "#.##") + "\n" +
+               "EMA20=" + str.tostring(ema20, "#.##") + "\n" +
+               "PDH=" + str.tostring(pdh, "#.##") + "\n" +
+               "PDL=" + str.tostring(pdl, "#.##") + "\n" +
+               "ATR5M=" + str.tostring(atr5m, "#.##") + "\n" +
+               "PRICE=" + str.tostring(close, "#.##") + "\n" +
+               "TIME=" + str.tostring(hour, "00") + ":" + str.tostring(minute, "00") + "\n" +
+               "OR_HEIGHT=" + str.tostring(orHeight, "#.##") + "\n" +
+               "DIST_VWAP=" + str.tostring(math.abs(close - vwap), "#.##") + "\n" +
+               "EMA_SLOPE=" + str.tostring((ema9 - ema20) / math.max(0.25, atr5m), "#.##") + "\n" +
+               "TICK=0.25"
+
+// Display snapshot block
+if showSnapshot and isOrFrozen
+    var table snapshotTable = table.new(position.top_right, 1, 1, bgcolor=color.new(color.black, 80), border_width=1)
+    table.cell(snapshotTable, 0, 0, snapshotText, text_color=color.white, text_size=size.small)
+
+// Send to alerts when enabled
+if barstate.islast and sendToAlerts and isOrFrozen
+    alert(snapshotText, alert.freq_once_per_bar)
+
+// Plot key levels
+plot(orHigh, "OR High", color=color.blue, linewidth=2)
+plot(orLow, "OR Low", color=color.blue, linewidth=2)
+plot(vwap, "VWAP", color=color.yellow, linewidth=1)
+plot(ema9, "EMA 9", color=color.green, linewidth=1)
+plot(ema20, "EMA 20", color=color.red, linewidth=1)
